@@ -149,21 +149,27 @@ private struct WindowAccessor: NSViewRepresentable {
     private func configureWindow(for view: NSView, coordinator: Coordinator) {
         guard let window = view.window else { return }
         
-        // Set window to float above all other windows
         window.level = .floating
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
         window.delegate = coordinator
+        window.isReleasedWhenClosed = false
         
-        // Activate the app and bring window to front
-        NSApp.setActivationPolicy(.accessory)
+        // Settings needs a fully active app/window state so controls render enabled immediately.
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+        window.orderFrontRegardless()
+        window.makeMain()
         
-        // Center the window on screen
         window.center()
     }
 
     final class Coordinator: NSObject, NSWindowDelegate {
+        func windowDidBecomeKey(_ notification: Notification) {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+        }
+
         func windowWillClose(_ notification: Notification) {
             NSApp.setActivationPolicy(.accessory)
         }

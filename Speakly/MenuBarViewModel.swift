@@ -15,6 +15,7 @@ final class MenuBarViewModel: ObservableObject {
     @Published private(set) var availableDevices: [AudioInputDevice]
     @Published private(set) var selectedDeviceUID: String
     @Published private(set) var historyItems: [TranscriptionHistoryStore.Item]
+    @Published private(set) var copiedHistoryItemID: UUID?
     
     // Translation hint
     @AppStorage("hasSeenTranslationHint") var hasSeenTranslationHint: Bool = false
@@ -26,6 +27,7 @@ final class MenuBarViewModel: ObservableObject {
     private let apiKeyStore: APIKeyStore
     private let microphoneManager: MicrophoneManager
     private let historyStore: TranscriptionHistoryStore
+    private var clearCopiedItemWorkItem: DispatchWorkItem?
 
     init(
         apiKeyStore: APIKeyStore = .shared,
@@ -63,10 +65,21 @@ final class MenuBarViewModel: ObservableObject {
         microphoneManager.refreshDevices()
     }
 
-    func copyToPasteboard(text: String) {
+    func copyHistoryItem(_ item: TranscriptionHistoryStore.Item) {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        pasteboard.setString(item.text, forType: .string)
+
+        copiedHistoryItemID = item.id
+        clearCopiedItemWorkItem?.cancel()
+
+        let workItem = DispatchWorkItem { [weak self] in
+            guard self?.copiedHistoryItemID == item.id else { return }
+            self?.copiedHistoryItemID = nil
+        }
+
+        clearCopiedItemWorkItem = workItem
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2, execute: workItem)
     }
 
     func quitApp() {

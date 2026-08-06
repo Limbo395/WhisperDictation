@@ -9,7 +9,7 @@ import SwiftUI
 
 struct MenuBarView: View {
     @StateObject private var viewModel: MenuBarViewModel
-    private let menuWidth: CGFloat = 260
+    private let menuWidth: CGFloat = 300
 
     init(viewModel: MenuBarViewModel = MenuBarViewModel()) {
         _viewModel = StateObject(wrappedValue: viewModel)
@@ -17,27 +17,23 @@ struct MenuBarView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            // Status
             statusSection
-            
+
             Divider()
-                .padding(.bottom, 2)
-                .padding(.top, 6)
-        
-            // History
+                .padding(.bottom, 6)
+                .padding(.top, 8)
+
             historySection
-                .padding(.vertical, 4)
-            
-            Divider()
                 .padding(.bottom, 4)
-            
-            // Microphone selection
+
+            Divider()
+                .padding(.vertical, 6)
+
             microphoneSection
 
             Divider()
-                .padding(.vertical, 4)
+                .padding(.vertical, 6)
 
-            // Translation hint (shown above Settings)
             if viewModel.shouldShowTranslationHint {
                 TranslationHintBanner {
                     viewModel.dismissTranslationHint()
@@ -46,47 +42,31 @@ struct MenuBarView: View {
                 .padding(.bottom, 4)
             }
             
-            // Settings
             SettingsLink {
-                HStack {
-                    Image(systemName: "gear")
-                    Text("Settings")
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .padding(.trailing, 4)
-                }
-                .contentShape(Rectangle())
+                menuActionRow(
+                    title: "Settings",
+                    subtitle: "API key, translation, launch at login",
+                    icon: "gearshape"
+                )
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, 10)
-            .padding(.vertical, 4)
-            
-            Divider()
-                .padding(.vertical, 4)
+            .padding(.horizontal, 8)
 
-            // Quit
+            Divider()
+                .padding(.vertical, 6)
+
             Button {
                 viewModel.quitApp()
             } label: {
-                HStack {
-                    Text("Quit Speakly")
-                    Spacer()
-                    Image(systemName: "xmark")
-                        .padding(.trailing, 12)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    
-                }
+                menuActionRow(
+                    title: "Quit Speakly",
+                    subtitle: "Close the app completely",
+                    icon: "power",
+                    showsDisclosureIndicator: false
+                )
             }
             .buttonStyle(.plain)
-            .padding(.leading, 12)
-            .padding(.top, 4)
-            .padding(.bottom, 2)
+            .padding(.horizontal, 8)
         }
         .frame(width: menuWidth)
         .padding(.vertical, 8)
@@ -97,54 +77,90 @@ struct MenuBarView: View {
 
     @ViewBuilder
     private var statusSection: some View {
-        HStack {
-            Circle()
-                .fill(viewModel.hasValidKey ? .green : .orange)
-                .frame(width: 8, height: 8)
-                .padding(.leading, 4)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 10) {
+                ZStack {
+                    Circle()
+                        .fill(viewModel.hasValidKey ? Color.green.opacity(0.18) : Color.orange.opacity(0.2))
+                        .frame(width: 34, height: 34)
 
-            Text(viewModel.hasValidKey ? "Ready" : "API Key Required")
-                .font(.caption)
+                    Image(systemName: viewModel.hasValidKey ? "waveform.badge.mic" : "key.slash")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(viewModel.hasValidKey ? .green : .orange)
+                }
 
-            Spacer(minLength: 8)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(viewModel.hasValidKey ? "Ready to Dictate" : "Finish Setup")
+                        .font(.headline)
 
-            Text("⌥")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(.secondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 2)
-                .background(Color.secondary.opacity(0.15))
-                .cornerRadius(4)
+                    Text(viewModel.hasValidKey ? "Hold Option to start speaking anywhere." : "Add your OpenAI API key in Settings.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 8)
+            }
+
+            HStack(spacing: 8) {
+                Label(viewModel.hasValidKey ? "Configured" : "API key missing", systemImage: "circle.fill")
+                    .font(.caption)
+                    .foregroundStyle(viewModel.hasValidKey ? .green : .orange)
+                    .labelStyle(.titleAndIcon)
+
+                Spacer(minLength: 8)
+
+                shortcutBadge
+            }
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 4)
+        .padding(.vertical, 2)
     }
 
     // MARK: - History Section
 
     private var historySection: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack {
-                Image(systemName: "book.pages")
-                    .padding(.leading, 10)
-                    .padding(.bottom, 2)
-                    .font(.body)
-                Text("History")
-                    .font(.body)
-                    .fontWeight(.semibold)
-                    .padding(.bottom, 2)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Recent Dictation")
+                        .font(.headline)
+                    Text(viewModel.historyItems.isEmpty ? "Your latest transcriptions will appear here." : "Click copy to reuse a recent transcription.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+
+                Spacer(minLength: 8)
+
+                if !viewModel.historyItems.isEmpty {
+                    Text("\(viewModel.historyItems.count)")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 3)
+                        .background(Color.secondary.opacity(0.12), in: Capsule())
+                }
             }
-            
+            .padding(.horizontal, 12)
+
             if viewModel.historyItems.isEmpty {
-                Text("No transcriptions yet")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .padding(.horizontal, 8)
+                ContentUnavailableView {
+                    Label("No transcriptions yet", systemImage: "text.badge.plus")
+                } description: {
+                    Text("Hold Option, speak, and your recent results will show up here.")
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
             } else {
                 ForEach(viewModel.historyItems) { item in
-                    HistoryRowView(item: item) {
-                        viewModel.copyToPasteboard(text: item.text)
+                    HistoryRowView(
+                        item: item,
+                        isCopied: viewModel.copiedHistoryItemID == item.id
+                    ) {
+                        viewModel.copyHistoryItem(item)
                     }
+                    .padding(.horizontal, 12)
                 }
             }
         }
@@ -178,51 +194,135 @@ struct MenuBarView: View {
                 viewModel.refreshDevices()
             }
         } label: {
-            HStack {
-                Image(systemName: "mic.fill")
-                Text(viewModel.selectedMicrophoneName)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
-                    .padding(.leading, 2)
-                Spacer()
-                Image(systemName: "chevron.right")
-                    .font(.caption)
-                    .foregroundColor(.secondary)
-                    .padding(.trailing, 4)
-            }
+            menuActionRow(
+                title: "Microphone",
+                subtitle: viewModel.selectedMicrophoneName,
+                icon: "mic.fill"
+            )
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, 8)
+    }
+
+    private var shortcutBadge: some View {
+        HStack(spacing: 6) {
+            Text("Hold")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+
+            Text("⌥")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 2)
+                .background(Color.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: 5))
+        }
+    }
+
+    private func menuActionRow(
+        title: String,
+        subtitle: String,
+        icon: String,
+        showsDisclosureIndicator: Bool = true
+    ) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.primary)
+                .frame(width: 18)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+
+            Spacer(minLength: 8)
+
+            if showsDisclosureIndicator {
+                Image(systemName: "chevron.right")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
+        }
         .padding(.horizontal, 10)
-        .padding(.vertical, 4)
+        .padding(.vertical, 7)
+        .contentShape(RoundedRectangle(cornerRadius: 10))
     }
 }
 
 private struct HistoryRowView: View {
     let item: TranscriptionHistoryStore.Item
+    let isCopied: Bool
     let copyAction: () -> Void
     @State private var isHovered = false
 
     var body: some View {
-        Button(action: copyAction) {
-            HStack(spacing: 4) {
+        HStack(spacing: 10) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(item.text)
                     .font(.caption)
-                    .lineLimit(1)
+                    .lineLimit(2)
                     .truncationMode(.tail)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                Image(systemName: "doc.on.doc")
-                    .font(.system(size: 9))
-                    .foregroundColor(isHovered ? .primary : .clear)
+                Text(item.timestamp.formatted(.relative(presentation: .named)))
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 1)
-            .contentShape(Rectangle())
+
+            Button(action: copyAction) {
+                ZStack {
+                    Image(systemName: "doc.on.doc")
+                        .opacity(isCopied ? 0 : 1)
+                        .scaleEffect(isCopied ? 0.7 : 1)
+
+                    Image(systemName: "checkmark")
+                        .opacity(isCopied ? 1 : 0)
+                        .scaleEffect(isCopied ? 1 : 0.7)
+                }
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(isCopied ? .green : .primary)
+                .frame(width: 28, height: 28)
+                .background(
+                    RoundedRectangle(cornerRadius: 8)
+                        .fill(backgroundColor)
+                )
+            }
+            .buttonStyle(.plain)
+            .help(isCopied ? "Copied" : "Copy transcription")
         }
-        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 5)
+        .background(
+            RoundedRectangle(cornerRadius: 10)
+                .fill(backgroundColor)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: 10))
         .onHover { hovering in
-            isHovered = hovering
+            withAnimation(.easeInOut(duration: 0.16)) {
+                isHovered = hovering
+            }
         }
+        .animation(.spring(response: 0.22, dampingFraction: 0.78), value: isCopied)
+    }
+
+    private var backgroundColor: Color {
+        if isCopied {
+            return .green.opacity(0.14)
+        }
+
+        if isHovered {
+            return Color.secondary.opacity(0.10)
+        }
+
+        return Color.secondary.opacity(0.05)
     }
 }
 
